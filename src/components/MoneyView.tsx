@@ -27,6 +27,7 @@ import { StatusBadge } from './StatusBadge';
 interface MoneyViewProps {
   money: MoneyState;
   snapshot: AppSnapshot | null;
+  snapshotLoading: boolean;
   onSetManualRate: (rate: number | null) => void;
   onSetConverter: (patch: {
     converterAmount?: string;
@@ -51,6 +52,7 @@ const BUDGET_FIELDS: ExpenseCategory[] = [
 export function MoneyView({
   money,
   snapshot,
+  snapshotLoading,
   onSetManualRate,
   onSetConverter,
   onUpdateBudget,
@@ -70,6 +72,7 @@ export function MoneyView({
   const [expenseNote, setExpenseNote] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
+  const isInitialLoading = snapshotLoading && !snapshot;
   const fxStatus = snapshot ? getEffectiveFxStatus(snapshot) : 'unavailable';
   const effectiveRate = resolveEffectiveRate(
     snapshot?.fx.data?.rate ?? null,
@@ -161,13 +164,13 @@ export function MoneyView({
       {/* Converter & Rate Override */}
       <section className="app-card p-4 sm:p-5" aria-labelledby="money-converter-heading">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
+          <div className="min-w-0">
             <h2 id="money-converter-heading" className="text-base font-bold">
               Currency Converter
             </h2>
             <p className="text-xs" style={{ color: 'var(--muted)' }}>
               {effectiveRate.source === 'manual'
-                ? 'Using your manual rate override (stored on-device)'
+                ? 'Active rate: your manual override (stored on-device)'
                 : 'Reference rate from ECB via Frankfurter — money-changer and card rates differ'}
             </p>
           </div>
@@ -175,20 +178,24 @@ export function MoneyView({
             tone={
               effectiveRate.source === 'manual'
                 ? 'ok'
-                : fxStatus === 'ok'
-                  ? 'ok'
-                  : fxStatus === 'stale'
-                    ? 'warn'
-                    : 'danger'
+                : isInitialLoading
+                  ? 'neutral'
+                  : fxStatus === 'ok'
+                    ? 'ok'
+                    : fxStatus === 'stale'
+                      ? 'warn'
+                      : 'danger'
             }
             label={
               effectiveRate.source === 'manual'
-                ? 'Manual rate'
-                : fxStatus === 'ok'
-                  ? 'Reference rate'
-                  : fxStatus === 'stale'
-                    ? 'Stale snapshot'
-                    : 'Rate unavailable'
+                ? 'Custom rate active'
+                : isInitialLoading
+                  ? 'Loading snapshot…'
+                  : fxStatus === 'ok'
+                    ? 'Reference rate'
+                    : fxStatus === 'stale'
+                      ? 'Stale snapshot'
+                      : 'Rate unavailable'
             }
           />
         </div>
@@ -215,7 +222,7 @@ export function MoneyView({
               </button>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <input
                 id="money-conv-input"
                 type="number"
@@ -229,7 +236,10 @@ export function MoneyView({
               <span className="text-base font-bold" style={{ color: 'var(--muted)' }}>
                 =
               </span>
-              <span className="tabular-nums text-2xl font-extrabold" style={{ color: 'var(--brand)' }}>
+              <span
+                className="tabular-nums text-2xl font-extrabold"
+                style={{ color: 'var(--brand)' }}
+              >
                 {convertedDisplay}
               </span>
             </div>
@@ -251,14 +261,26 @@ export function MoneyView({
 
           <div className="app-subtle-box space-y-2.5 p-4">
             <p className="tabular-nums text-lg font-extrabold">
-              {effectiveRate.rate ? `S$1 = RM${effectiveRate.rate.toFixed(4)}` : 'No rate set'}
+              {effectiveRate.rate
+                ? `S$1 = RM${effectiveRate.rate.toFixed(4)}`
+                : isInitialLoading
+                  ? 'Loading rate…'
+                  : 'No rate set'}
             </p>
-            <p className="text-xs" style={{ color: 'var(--muted)' }}>
-              {snapshot?.fx.data
-                ? `Snapshot ref date: ${formatSgTimestamp(snapshot.fx.data.rateDate)} · Fetched ${formatSgTimestamp(snapshot.fx.fetchedAt)}`
-                : 'Enter a manual rate below to calculate offline conversions.'}
-            </p>
-            <div className="flex gap-2 pt-1">
+            {effectiveRate.source === 'manual' && snapshot?.fx.data ? (
+              <p className="text-xs" style={{ color: 'var(--muted)' }}>
+                Snapshot reference only: S$1 = RM{snapshot.fx.data.rate.toFixed(4)} (
+                {formatSgTimestamp(snapshot.fx.data.rateDate)} · fetched{' '}
+                {formatSgTimestamp(snapshot.fx.fetchedAt)} — not active while custom rate is set).
+              </p>
+            ) : (
+              <p className="text-xs" style={{ color: 'var(--muted)' }}>
+                {snapshot?.fx.data
+                  ? `Snapshot ref date: ${formatSgTimestamp(snapshot.fx.data.rateDate)} · Fetched ${formatSgTimestamp(snapshot.fx.fetchedAt)}`
+                  : 'Enter a manual rate below to calculate offline conversions.'}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2 pt-1">
               <label htmlFor="money-manual-rate" className="sr-only">
                 Manual SGD to MYR exchange rate override
               </label>
@@ -272,7 +294,7 @@ export function MoneyView({
                 placeholder="Override e.g. 3.30"
                 value={rateDraft}
                 onChange={(e) => setRateDraft(e.target.value)}
-                className="app-input tabular-nums"
+                className="app-input tabular-nums min-w-[120px] flex-1"
               />
               <button type="button" onClick={handleApplyRate} className="app-btn-primary text-xs">
                 Save
@@ -297,7 +319,7 @@ export function MoneyView({
       {/* Budget Estimator & Split */}
       <section className="app-card p-4 sm:p-5" aria-labelledby="budget-heading">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h2 id="budget-heading" className="text-base font-bold">
               Trip Budget Estimator & Group Split
             </h2>
@@ -305,7 +327,7 @@ export function MoneyView({
               Enter planned spending in MYR; see totals in both currencies and per-person share.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Users className="h-4 w-4" style={{ color: 'var(--brand)' }} aria-hidden="true" />
             <span className="text-xs font-semibold">Split by:</span>
             <div className="flex gap-1" role="group" aria-label="Number of people">
@@ -338,7 +360,7 @@ export function MoneyView({
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {BUDGET_FIELDS.map((cat) => (
-            <div key={cat}>
+            <div key={cat} className="min-w-0">
               <label htmlFor={`budget-${cat}`} className="mb-1 block text-xs font-semibold">
                 {EXPENSE_CATEGORY_LABELS[cat]} (RM)
               </label>
@@ -370,7 +392,9 @@ export function MoneyView({
               {formatMyr(budgetTotals.totalMyr)}
             </p>
             <p className="tabular-nums text-sm font-semibold" style={{ color: 'var(--brand)' }}>
-              {budgetTotals.totalSgd !== null ? `≈ ${formatSgd(budgetTotals.totalSgd)}` : 'Set FX rate for SGD'}
+              {budgetTotals.totalSgd !== null
+                ? `≈ ${formatSgd(budgetTotals.totalSgd)}`
+                : 'Set FX rate for SGD'}
             </p>
           </div>
 
@@ -391,14 +415,17 @@ export function MoneyView({
             className="rounded-xl p-4"
             style={{ backgroundColor: 'var(--brand-soft)', border: '1px solid var(--brand)' }}
           >
-            <div className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--brand)' }}>
+            <div
+              className="flex items-center gap-1.5 text-xs font-bold"
+              style={{ color: 'var(--brand)' }}
+            >
               <Banknote className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Suggested MYR cash (estimate)</span>
             </div>
             <p className="tabular-nums mt-1 text-2xl font-extrabold">
               ~{formatMyr(budgetTotals.suggestedCashMyr)}
             </p>
-            <p className="mt-0.5 text-[11px]" style={{ color: 'var(--muted)' }}>
+            <p className="mt-0.5 text-xs" style={{ color: 'var(--muted)' }}>
               Rough estimate for cash-preferring kopitiams, bakeries & tips; rest via card or TNG
               eWallet.
             </p>
@@ -409,7 +436,7 @@ export function MoneyView({
       {/* Expense Tracker */}
       <section className="app-card p-4 sm:p-5" aria-labelledby="expenses-heading">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h2 id="expenses-heading" className="text-base font-bold">
               On-Trip Expense Tracker
             </h2>
@@ -422,7 +449,9 @@ export function MoneyView({
               Spent so far ({expenseTotals.count})
             </p>
             <p className="tabular-nums text-xl font-extrabold">
-              {expenseTotals.totalMyr !== null ? formatMyr(expenseTotals.totalMyr) : `${formatMyr(expenseTotals.rawMyrOnly)} + ${formatSgd(expenseTotals.rawSgdOnly)}`}
+              {expenseTotals.totalMyr !== null
+                ? formatMyr(expenseTotals.totalMyr)
+                : `${formatMyr(expenseTotals.rawMyrOnly)} + ${formatSgd(expenseTotals.rawSgdOnly)}`}
             </p>
             {expenseTotals.totalSgd !== null && (
               <p className="tabular-nums text-xs font-semibold" style={{ color: 'var(--brand)' }}>
@@ -451,7 +480,7 @@ export function MoneyView({
           </div>
 
           <div className="grid gap-2.5 sm:grid-cols-4">
-            <div>
+            <div className="min-w-0">
               <label htmlFor="exp-amount" className="mb-1 block text-xs font-semibold">
                 Amount
               </label>
@@ -472,7 +501,7 @@ export function MoneyView({
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label htmlFor="exp-currency" className="mb-1 block text-xs font-semibold">
                 Currency
               </label>
@@ -487,7 +516,7 @@ export function MoneyView({
               </select>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label htmlFor="exp-category" className="mb-1 block text-xs font-semibold">
                 Category
               </label>
@@ -505,7 +534,7 @@ export function MoneyView({
               </select>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label htmlFor="exp-note" className="mb-1 block text-xs font-semibold">
                 Note
               </label>
@@ -571,7 +600,7 @@ export function MoneyView({
                         {entry.currency === 'MYR' ? formatMyr(entry.amount) : formatSgd(entry.amount)}
                       </p>
                       {equiv && (
-                        <p className="text-[11px]" style={{ color: 'var(--muted)' }}>
+                        <p className="text-xs" style={{ color: 'var(--muted)' }}>
                           ≈ {equiv}
                         </p>
                       )}

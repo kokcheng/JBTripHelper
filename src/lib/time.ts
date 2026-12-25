@@ -14,6 +14,19 @@ export function getTodaySgDate(now: Date = new Date()): string {
 }
 
 /**
+ * Adds a whole number of calendar days to a YYYY-MM-DD date string safely.
+ */
+export function addDaysToSgDate(yyyyMmDd: string, days: number): string {
+  const [y, m, d] = yyyyMmDd.split('-').map(Number);
+  if (!y || !m || !d) return yyyyMmDd;
+  const dt = new Date(Date.UTC(y, m - 1, d + days, 12, 0, 0));
+  const year = dt.getUTCFullYear();
+  const month = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(dt.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
  * Returns minutes since midnight (0..1439) in Asia/Singapore (UTC+8).
  */
 export function getCurrentSgMinutes(now: Date = new Date()): number {
@@ -26,6 +39,15 @@ export function getCurrentSgMinutes(now: Date = new Date()): number {
   const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? '0');
   const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? '0');
   return (hour % 24) * 60 + minute;
+}
+
+/**
+ * Returns the current hour string in Asia/Singapore local ISO format, e.g. "2026-12-25T18:00".
+ */
+export function getCurrentSgIsoHour(now: Date = new Date()): string {
+  const dateStr = getTodaySgDate(now);
+  const hour = Math.floor(getCurrentSgMinutes(now) / 60);
+  return `${dateStr}T${String(hour).padStart(2, '0')}:00`;
 }
 
 export function parseTimeToMinutes(hhmm: string): number {
@@ -43,13 +65,17 @@ export function minutesToHHMM(totalMinutes: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+/**
+ * Formats minutes since midnight into 12-hour time with a non-breaking space
+ * between digits and am/pm so times like "4:20 pm" never wrap awkwardly.
+ */
 export function formatMinutes12h(totalMinutes: number): string {
   const wrapped = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
   const h24 = Math.floor(wrapped / 60);
   const m = wrapped % 60;
   const suffix = h24 >= 12 ? 'pm' : 'am';
   const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-  return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+  return `${h12}:${String(m).padStart(2, '0')}\u00A0${suffix}`;
 }
 
 export function formatHHMM12h(hhmm: string): string {
@@ -105,6 +131,17 @@ export function formatTripDateDisplay(yyyyMmDd: string): string {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
+export function formatShortDayLabel(yyyyMmDd: string): string {
+  const [y, m, d] = yyyyMmDd.split('-').map(Number);
+  if (!y || !m || !d) return yyyyMmDd;
+  const date = new Date(Date.UTC(y, m - 1, d, 12));
+  return new Intl.DateTimeFormat('en-SG', {
+    day: 'numeric',
+    month: 'short',
     timeZone: 'UTC',
   }).format(date);
 }

@@ -157,7 +157,7 @@ export interface SgStartAreaPreset {
 export const SG_START_AREAS: SgStartAreaPreset[] = [
   {
     id: 'north',
-    label: 'North (Woodlands / Yishun / Sembawang)',
+    label: 'North (Woodlands / Yishun)',
     minutesByCrossing: {
       woodlands: { publicTransit: 20, car: 15 },
       tuas: { publicTransit: 75, car: 35 },
@@ -165,7 +165,7 @@ export const SG_START_AREAS: SgStartAreaPreset[] = [
   },
   {
     id: 'west',
-    label: 'West (Jurong / Clementi / Bukit Batok)',
+    label: 'West (Jurong / Clementi)',
     minutesByCrossing: {
       woodlands: { publicTransit: 50, car: 25 },
       tuas: { publicTransit: 35, car: 20 },
@@ -173,7 +173,7 @@ export const SG_START_AREAS: SgStartAreaPreset[] = [
   },
   {
     id: 'central',
-    label: 'Central (Bishan / Toa Payoh / Bugis / Orchard)',
+    label: 'Central (Bishan / Bugis)',
     minutesByCrossing: {
       woodlands: { publicTransit: 50, car: 30 },
       tuas: { publicTransit: 65, car: 35 },
@@ -181,7 +181,7 @@ export const SG_START_AREAS: SgStartAreaPreset[] = [
   },
   {
     id: 'northeast',
-    label: 'North-East (Serangoon / Sengkang / Punggol)',
+    label: 'North-East (Sengkang / Punggol)',
     minutesByCrossing: {
       woodlands: { publicTransit: 55, car: 30 },
       tuas: { publicTransit: 85, car: 45 },
@@ -189,7 +189,7 @@ export const SG_START_AREAS: SgStartAreaPreset[] = [
   },
   {
     id: 'east',
-    label: 'East (Tampines / Bedok / Pasir Ris)',
+    label: 'East (Tampines / Bedok)',
     minutesByCrossing: {
       woodlands: { publicTransit: 70, car: 40 },
       tuas: { publicTransit: 90, car: 50 },

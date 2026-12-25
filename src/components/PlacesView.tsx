@@ -73,16 +73,16 @@ export function PlacesView({
       <div>
         <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Curated JB Places</h1>
         <p className="mt-0.5 text-sm" style={{ color: 'var(--muted)' }}>
-          Grouped by area to avoid zig-zagging across JB. Opening hours may change — check before
-          going.
+          Grouped by area to avoid zig-zagging across JB. Curated addresses checked against official
+          mall/brand directories on 25 Dec 2026 — hours and prices may change, so check before going.
         </p>
       </div>
 
       {/* Search & Filters */}
       <section className="app-card space-y-3 p-4" aria-label="Filter places">
-        <div className="relative">
+        <div className="relative min-w-0">
           <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
             style={{ color: 'var(--muted)' }}
             aria-hidden="true"
           />
@@ -94,8 +94,8 @@ export function PlacesView({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search banana cake, massage, Mid Valley, Eco Botanic…"
-            className="app-input pl-10"
+            placeholder="Search places, cafes, areas…"
+            className="app-input app-input-search"
           />
         </div>
 
@@ -116,7 +116,7 @@ export function PlacesView({
                 : { borderColor: 'var(--border)' }
             }
           >
-            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+            <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Near JB Sentral (walkable / short ride)</span>
           </button>
 
@@ -135,7 +135,7 @@ export function PlacesView({
                 : { borderColor: 'var(--border)' }
             }
           >
-            <Heart className="h-3.5 w-3.5" aria-hidden="true" />
+            <Heart className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Favourites ({favorites.length})</span>
           </button>
         </div>
@@ -252,142 +252,166 @@ export function PlacesView({
         </section>
       ) : (
         <div className="space-y-6">
-          {groupedByArea.map(({ area, places }) => (
-            <section key={area.id} aria-labelledby={`area-heading-${area.id}`} className="space-y-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <h2 id={`area-heading-${area.id}`} className="text-base font-bold">
-                    {area.name}
-                  </h2>
-                  <p className="text-xs" style={{ color: 'var(--muted)' }}>
-                    From Causeway: {area.fromCausewayEstimate} · From 2nd Link:{' '}
-                    {area.fromSecondLinkEstimate} (est.)
-                  </p>
+          {groupedByArea.map(({ area, places }) => {
+            const countLabel = `${places.length} ${places.length === 1 ? 'place' : 'places'}`;
+            return (
+              <section key={area.id} aria-labelledby={`area-heading-${area.id}`} className="space-y-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="min-w-0">
+                    <h2 id={`area-heading-${area.id}`} className="text-base font-bold">
+                      {area.name}
+                    </h2>
+                    <p className="text-xs" style={{ color: 'var(--muted)' }}>
+                      From Causeway: {area.fromCausewayEstimate} · From 2nd Link:{' '}
+                      {area.fromSecondLinkEstimate} (est.)
+                    </p>
+                  </div>
+                  <span
+                    className="shrink-0 whitespace-nowrap text-xs font-semibold"
+                    style={{ color: 'var(--muted)' }}
+                  >
+                    {countLabel}
+                  </span>
                 </div>
-                <span className="text-xs font-semibold" style={{ color: 'var(--muted)' }}>
-                  {places.length} {places.length === 1 ? 'place' : 'places'}
-                </span>
-              </div>
 
-              <div className="grid gap-3 md:grid-cols-2">
-                {places.map((place) => {
-                  const isFav = favorites.includes(place.id);
-                  const inPlan = plannedPlaceIds.includes(place.id);
-                  const justAdded = recentlyAddedId === place.id;
+                <div className="grid gap-3 md:grid-cols-2">
+                  {places.map((place) => {
+                    const isFav = favorites.includes(place.id);
+                    const inPlan = plannedPlaceIds.includes(place.id);
+                    const justAdded = recentlyAddedId === place.id;
 
-                  return (
-                    <article
-                      key={place.id}
-                      className="app-card flex flex-col justify-between gap-3 p-4"
-                    >
-                      <div className="space-y-2">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span
-                                className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                                style={{
-                                  backgroundColor: 'var(--brand-soft)',
-                                  color: 'var(--brand)',
-                                }}
-                              >
-                                {PLACE_CATEGORY_LABELS[place.category]}
-                              </span>
-                              {place.priceBandMyr && (
+                    return (
+                      <article
+                        key={place.id}
+                        className="app-card flex flex-col justify-between gap-3 p-4"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <span
-                                  className="tabular-nums rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                                  className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
                                   style={{
-                                    backgroundColor: 'var(--surface-subtle)',
-                                    color: 'var(--ink)',
+                                    backgroundColor: 'var(--brand-soft)',
+                                    color: 'var(--brand)',
                                   }}
                                 >
-                                  {place.priceBandMyr.label}
+                                  {PLACE_CATEGORY_LABELS[place.category]}
                                 </span>
-                              )}
+                                {place.priceBandMyr ? (
+                                  <span
+                                    className="tabular-nums rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                                    style={{
+                                      backgroundColor: 'var(--surface-subtle)',
+                                      color: 'var(--ink)',
+                                    }}
+                                  >
+                                    {place.priceBandMyr.label}
+                                  </span>
+                                ) : (
+                                  <span
+                                    className="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                                    style={{
+                                      backgroundColor: 'var(--surface-subtle)',
+                                      color: 'var(--muted)',
+                                    }}
+                                  >
+                                    Price not verified
+                                  </span>
+                                )}
+                              </div>
+                              <h3 className="mt-1.5 text-base font-bold leading-snug">
+                                {place.name}
+                              </h3>
                             </div>
-                            <h3 className="mt-1.5 text-base font-bold leading-snug">{place.name}</h3>
+
+                            <button
+                              type="button"
+                              aria-label={
+                                isFav
+                                  ? `Remove ${place.name} from favourites`
+                                  : `Save ${place.name} to favourites`
+                              }
+                              aria-pressed={isFav}
+                              onClick={() => onToggleFavorite(place.id)}
+                              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border"
+                              style={{
+                                borderColor: 'var(--border)',
+                                color: isFav ? 'var(--danger-ink)' : 'var(--muted)',
+                              }}
+                            >
+                              <Heart
+                                className="h-4 w-4"
+                                fill={isFav ? 'currentColor' : 'none'}
+                                aria-hidden="true"
+                              />
+                            </button>
                           </div>
 
-                          <button
-                            type="button"
-                            aria-label={
-                              isFav
-                                ? `Remove ${place.name} from favourites`
-                                : `Save ${place.name} to favourites`
-                            }
-                            aria-pressed={isFav}
-                            onClick={() => onToggleFavorite(place.id)}
-                            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border"
-                            style={{
-                              borderColor: 'var(--border)',
-                              color: isFav ? 'var(--danger-ink)' : 'var(--muted)',
-                            }}
-                          >
-                            <Heart
-                              className="h-4 w-4"
-                              fill={isFav ? 'currentColor' : 'none'}
-                              aria-hidden="true"
-                            />
-                          </button>
+                          <p className="text-sm">{place.whyGo}</p>
+                          <p className="text-xs" style={{ color: 'var(--muted)' }}>
+                            {place.landmark} · {place.address}
+                          </p>
+                          <p className="text-xs" style={{ color: 'var(--muted)' }}>
+                            <strong>Hours:</strong> {place.hoursNote}
+                          </p>
                         </div>
 
-                        <p className="text-sm">{place.whyGo}</p>
-                        <p className="text-xs" style={{ color: 'var(--muted)' }}>
-                          {place.landmark} · {place.address}
-                        </p>
-                        <p className="text-xs" style={{ color: 'var(--muted)' }}>
-                          <strong>Hours:</strong> {place.hoursNote}
-                        </p>
-                      </div>
-
-                      <div className="space-y-2 border-t pt-3" style={{ borderColor: 'var(--border)' }}>
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleAdd(place.id)}
-                            className="app-btn-primary flex-1 text-xs"
-                          >
-                            {justAdded ? (
-                              <>
-                                <Check className="h-4 w-4" aria-hidden="true" />
-                                <span>Added to plan</span>
-                              </>
-                            ) : (
-                              <>
-                                <Plus className="h-4 w-4" aria-hidden="true" />
-                                <span>{inPlan ? 'Add again' : 'Add to plan'}</span>
-                              </>
-                            )}
-                          </button>
-                          <a
-                            href={buildGoogleMapsUrl(place)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="app-btn-secondary text-xs"
-                          >
-                            <span>Maps</span>
-                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                          </a>
-                          <a
-                            href={buildWazeUrl(place)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="app-btn-secondary text-xs"
-                          >
-                            <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Waze</span>
-                          </a>
+                        <div
+                          className="border-t pt-3"
+                          style={{ borderColor: 'var(--border)' }}
+                        >
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleAdd(place.id)}
+                              className="app-btn-primary flex-1 text-xs"
+                            >
+                              {justAdded ? (
+                                <>
+                                  <Check className="h-4 w-4" aria-hidden="true" />
+                                  <span>Added to plan</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Plus className="h-4 w-4" aria-hidden="true" />
+                                  <span>{inPlan ? 'Add again' : 'Add to plan'}</span>
+                                </>
+                              )}
+                            </button>
+                            <a
+                              href={buildGoogleMapsUrl(place)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="app-btn-secondary text-xs"
+                            >
+                              <span>Maps</span>
+                              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                            </a>
+                            <a
+                              href={buildWazeUrl(place)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="app-btn-secondary text-xs"
+                            >
+                              <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Waze</span>
+                            </a>
+                          </div>
                         </div>
-                        <p className="text-[11px]" style={{ color: 'var(--muted)' }}>
-                          Last verified {place.lastVerified} · Hours may change — check before going.
-                        </p>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+
+          <p className="text-xs" style={{ color: 'var(--muted)' }}>
+            Verification note: All 21 curated addresses and mall locations were checked against
+            official directories and 2026 guides on 25 Dec 2026 (no invented ratings or unverified
+            prices). Always check live opening hours before heading out.
+          </p>
         </div>
       )}
     </div>

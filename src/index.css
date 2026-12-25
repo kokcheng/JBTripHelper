@@ -9,12 +9,13 @@
   --surface-dark: #142220;
   --surface-subtle-light: #edf2ee;
   --surface-subtle-dark: #1b2d2b;
-  --border-light: #d5dfd9;
-  --border-dark: #28403c;
-  --ink-light: #10211e;
-  --ink-dark: #eef5f3;
-  --muted-light: #495d59;
-  --muted-dark: #9cb3ae;
+  --border-light: #cdd9d2;
+  --border-dark: #2c4743;
+  --ink-light: #0f201d;
+  --ink-dark: #f0f7f5;
+  /* WCAG AA+ contrast for muted disclaimers/timestamps in sunlight & dark mode */
+  --muted-light: #3b4f4b;
+  --muted-dark: #b4c8c3;
 
   --brand-light: #0f766e;
   --brand-dark: #2dd4bf;
@@ -29,12 +30,12 @@
   --ok-ink-dark: #6ee7b7;
 
   --warn-bg-light: #fef3dc;
-  --warn-bg-dark: #35270e;
-  --warn-ink-light: #92400e;
-  --warn-ink-dark: #fcd34d;
+  --warn-bg-dark: #38290e;
+  --warn-ink-light: #85380b;
+  --warn-ink-dark: #fde078;
 
   --danger-bg-light: #fde8e8;
-  --danger-bg-dark: #381617;
+  --danger-bg-dark: #3b1718;
   --danger-ink-light: #991b1b;
   --danger-ink-dark: #fca5a5;
 
@@ -156,9 +157,10 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   min-height: 100%;
+  overflow-x: clip;
 }
 
-/* Prevent iOS auto-zoom on form controls and ensure comfortable tap height */
+/* Prevent iOS auto-zoom and mobile date/time horizontal overflow */
 input,
 select,
 textarea {
@@ -166,6 +168,19 @@ textarea {
   font-size: max(1rem, 1em);
   color: var(--ink);
   background-color: var(--surface);
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+input[type="date"],
+input[type="time"] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 :focus-visible {
@@ -173,81 +188,101 @@ textarea {
   outline-offset: 2px;
 }
 
-.skip-link {
-  position: absolute;
-  left: -9999px;
-  top: 0.75rem;
-  z-index: 100;
-  padding: 0.65rem 1rem;
-  border-radius: 0.75rem;
-  background-color: var(--brand);
-  color: var(--brand-ink);
-  font-weight: 600;
-}
+/* Put reusable component classes in @layer components so Tailwind v4 utilities (pl-10, px-2, etc.) win cleanly */
+@layer components {
+  .skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0.75rem;
+    z-index: 100;
+    padding: 0.65rem 1rem;
+    border-radius: 0.75rem;
+    background-color: var(--brand);
+    color: var(--brand-ink);
+    font-weight: 600;
+  }
 
-.skip-link:focus {
-  left: 0.75rem;
-}
+  .skip-link:focus {
+    left: 0.75rem;
+  }
 
-.app-card {
-  min-width: 0;
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
-}
+  .app-card {
+    min-width: 0;
+    max-width: 100%;
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  }
 
-.app-subtle-box {
-  background-color: var(--surface-subtle);
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-}
+  .app-subtle-box {
+    min-width: 0;
+    max-width: 100%;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+  }
 
-.app-input {
-  width: 100%;
-  min-height: 44px;
-  padding: 0.55rem 0.75rem;
-  border-radius: 0.75rem;
-  border: 1px solid var(--border);
-  background-color: var(--surface);
-  color: var(--ink);
-}
+  .app-input {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0.55rem 0.75rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    color: var(--ink);
+    box-sizing: border-box;
+  }
 
-.app-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  min-height: 44px;
-  padding: 0.55rem 1rem;
-  border-radius: 0.75rem;
-  background-color: var(--brand);
-  color: var(--brand-ink);
-  font-weight: 600;
-  transition: opacity 120ms ease;
-}
+  .app-input-search {
+    padding-inline-start: 2.5rem;
+  }
 
-.app-btn-primary:hover {
-  opacity: 0.92;
-}
+  select.app-input {
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
 
-.app-btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  min-height: 44px;
-  padding: 0.55rem 0.9rem;
-  border-radius: 0.75rem;
-  border: 1px solid var(--border);
-  background-color: var(--surface);
-  color: var(--ink);
-  font-weight: 500;
-  transition: background-color 120ms ease;
-}
+  .app-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    padding: 0.55rem 1rem;
+    border-radius: 0.75rem;
+    background-color: var(--brand);
+    color: var(--brand-ink);
+    font-weight: 600;
+    transition: opacity 120ms ease;
+  }
 
-.app-btn-secondary:hover {
-  background-color: var(--surface-subtle);
+  .app-btn-primary:hover {
+    opacity: 0.92;
+  }
+
+  .app-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    padding: 0.55rem 0.9rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    color: var(--ink);
+    font-weight: 500;
+    transition: background-color 120ms ease;
+  }
+
+  .app-btn-secondary:hover {
+    background-color: var(--surface-subtle);
+  }
 }
 
 .tabular-nums {

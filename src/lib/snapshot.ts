@@ -3,9 +3,16 @@ import type {
   HourlyForecastPoint,
   SectionStatus,
   SnapshotProvider,
+  WeatherSnapshotData,
 } from '../types/snapshot';
 import { getSampleSnapshotUrl, getSnapshotUrl } from './baseUrl';
-import { formatHHMM12h, hoursSince } from './time';
+import {
+  formatHHMM12h,
+  formatShortDayLabel,
+  getCurrentSgIsoHour,
+  getTodaySgDate,
+  hoursSince,
+} from './time';
 
 const CACHED_SNAPSHOT_KEY = 'jb-trip-helper:last-snapshot-v1';
 
@@ -58,7 +65,71 @@ export function getEffectiveFxStatus(
   return 'ok';
 }
 
-export function summarizeRainWindow(hourly: HourlyForecastPoint[]): {
+export interface NextHoursSelection {
+  points: HourlyForecastPoint[];
+  rollsIntoTomorrow: boolean;
+  isHistoricalFallback: boolean;
+  startDate: string | null;
+}
+
+/**
+ * Selects the next `count` (default 12) consecutive hourly forecast points from the
+ * current Asia/Singapore hour, rolling smoothly into tomorrow when needed.
+ * Falls back cleanly to the latest available snapshot hours if the snapshot is stale/older.
+ */
+export function selectNextHours(
+  weatherData: WeatherSnapshotData | null | undefined,
+  now: Date = new Date(),
+  count = 12,
+): NextHoursSelection {
+  if (!weatherData) {
+    return { points: [], rollsIntoTomorrow: false, isHistoricalFallback: false, startDate: null };
+  }
+
+  const pool =
+    weatherData.hourly && weatherData.hourly.length > 0
+      ? weatherData.hourly
+      : weatherData.hourlyToday;
+
+  if (!pool || pool.length === 0) {
+    return { points: [], rollsIntoTomorrow: false, isHistoricalFallback: false, startDate: null };
+  }
+
+  const currentIsoHour = getCurrentSgIsoHour(now);
+  const upcoming = pool.filter((pt) => pt.time >= currentIsoHour).slice(0, count);
+
+  if (upcoming.length > 0) {
+    const startDate = upcoming[0]!.time.slice(0, 10);
+    const endDate = upcoming[upcoming.length - 1]!.time.slice(0, 10);
+    return {
+      points: upcoming,
+      rollsIntoTomorrow: endDate > startDate,
+      isHistoricalFallback: false,
+      startDate,
+    };
+  }
+
+  // Snapshot is from an earlier time/day (e.g. offline or fixture): show the latest available hours honestly.
+  const fallbackPoints = pool.slice(-count);
+  const startDate = fallbackPoints[0]?.time.slice(0, 10) ?? null;
+  const endDate = fallbackPoints[fallbackPoints.length - 1]?.time.slice(0, 10) ?? null;
+
+  return {
+    points: fallbackPoints,
+    rollsIntoTomorrow: Boolean(startDate && endDate && endDate > startDate),
+    isHistoricalFallback: true,
+    startDate,
+  };
+}
+
+/**
+ * Summarizes rain likelihood from the exact hourly slice shown in the UI strip so the
+ * narrative and hourly cards can never contradict each other.
+ */
+export function summarizeRainWindow(
+  hourly: HourlyForecastPoint[],
+  options?: { nowDate?: string; isHistoricalFallback?: boolean },
+): {
   rainLikely: boolean;
   summary: string;
   peakChance: number;
@@ -67,7 +138,7 @@ export function summarizeRainWindow(hourly: HourlyForecastPoint[]): {
   if (hourly.length === 0) {
     return {
       rainLikely: false,
-      summary: 'Hourly rain forecast unavailable.',
+      summary: 'Hourly rain forecast unavailable in this snapshot.',
       peakChance: 0,
       windowLabel: null,
     };
@@ -85,10 +156,16 @@ export function summarizeRainWindow(hourly: HourlyForecastPoint[]): {
     }
   }
 
+  const windowHours = hourly.length;
+  const refDate = options?.nowDate ?? hourly[0]!.time.slice(0, 10) ?? getTodaySgDate();
+
   if (rainyHours.length === 0) {
+    const scopeText = options?.isHistoricalFallback
+      ? 'in the saved forecast window'
+      : `over the next ${windowHours} hours`;
     return {
       rainLikely: false,
-      summary: `Low rain chance today (up to ${peakChance}%).`,
+      summary: `Low rain chance in JB ${scopeText} (up to ${peakChance}%).`,
       peakChance,
       windowLabel: null,
     };
@@ -96,17 +173,36 @@ export function summarizeRainWindow(hourly: HourlyForecastPoint[]): {
 
   const first = rainyHours[0]!;
   const last = rainyHours[rainyHours.length - 1]!;
-  const startLabel = formatHHMM12h(first.time.slice(11, 16));
-  const endLabel = formatHHMM12h(last.time.slice(11, 16));
-  const windowLabel = first.time === last.time ? `around ${startLabel}` : `${startLabel} – ${endLabel}`;
+  const firstDate = first.time.slice(0, 10);
+  const lastDate = last.time.slice(0, 10);
+
+  const startTime = formatHHMM12h(first.time.slice(11, 16));
+  const endTime = formatHHMM12h(last.time.slice(11, 16));
+  const startLabel =
+    firstDate > refDate ? `${startTime} (${formatShortDayLabel(firstDate)})` : startTime;
+  const endLabel =
+    lastDate > firstDate ? `${endTime} (${formatShortDayLabel(lastDate)})` : endTime;
+
+  const windowLabel =
+    first.time === last.time ? `around ${startLabel}` : `${startLabel} – ${endLabel}`;
 
   const firstHourNum = Number(first.time.slice(11, 13));
-  const periodWord =
-    firstHourNum < 12 ? 'this morning' : firstHourNum < 17 ? 'this afternoon' : 'this evening';
+  let periodPhrase: string;
+  if (firstDate > refDate) {
+    periodPhrase = `tomorrow (${windowLabel}`;
+  } else if (lastDate > firstDate) {
+    periodPhrase = `tonight into tomorrow (${windowLabel}`;
+  } else if (firstHourNum < 12) {
+    periodPhrase = `this morning (${windowLabel}`;
+  } else if (firstHourNum < 17) {
+    periodPhrase = `this afternoon (${windowLabel}`;
+  } else {
+    periodPhrase = `this evening (${windowLabel}`;
+  }
 
   return {
     rainLikely: true,
-    summary: `Rain likely in JB ${periodWord} (${windowLabel}, up to ${peakChance}%).`,
+    summary: `Rain likely in JB ${periodPhrase}, up to ${peakChance}%).`,
     peakChance,
     windowLabel,
   };
@@ -153,7 +249,8 @@ export function createUnavailableSnapshot(): AppSnapshot {
       attribution: 'Reference exchange rate via Frankfurter (ECB)',
       sourceUpdatedAt: null,
       fetchedAt: null,
-      errorSummary: 'Connect once to download the latest reference rate, or enter your own rate below.',
+      errorSummary:
+        'Connect once to download the latest reference rate, or enter your own rate below.',
       data: null,
     },
   };

@@ -7,6 +7,7 @@ import { PlanView } from './components/PlanView';
 import { PwaUpdatePrompt } from './components/PwaUpdatePrompt';
 import { TodayView } from './components/TodayView';
 import { useHashTab } from './hooks/useHashTab';
+import { useInstallPrompt } from './hooks/useInstallPrompt';
 import { useSnapshot } from './hooks/useSnapshot';
 import { useTheme } from './hooks/useTheme';
 import { useTripState } from './hooks/useTripState';
@@ -15,6 +16,7 @@ import { resolveEffectiveRate } from './lib/money';
 export function App() {
   const [activeTab, navigate] = useHashTab();
   const { theme, systemIsDark, setTheme } = useTheme();
+  const installState = useInstallPrompt();
   const { snapshot, loading: snapshotLoading, isOffline, refresh } = useSnapshot();
 
   const {
@@ -56,6 +58,7 @@ export function App() {
         theme={theme}
         systemIsDark={systemIsDark}
         onSetTheme={setTheme}
+        installState={installState}
       >
         {activeTab === 'today' && (
           <TodayView
@@ -102,6 +105,7 @@ export function App() {
           <MoneyView
             money={state.money}
             snapshot={snapshot}
+            snapshotLoading={snapshotLoading}
             onSetManualRate={setManualRateOverride}
             onSetConverter={setConverter}
             onUpdateBudget={updateBudget}

@@ -45,6 +45,8 @@ export interface WeatherSnapshotData {
     conditionLabel: string;
   } | null;
   hourlyToday: HourlyForecastPoint[];
+  /** Rolling 48-hour forecast (today + tomorrow in Asia/Singapore) for evening rollover */
+  hourly?: HourlyForecastPoint[];
 }
 
 export interface WeatherSection extends SnapshotSectionMeta {

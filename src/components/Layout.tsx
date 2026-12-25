@@ -1,15 +1,20 @@
 import {
   CalendarCheck2,
+  CheckCircle2,
   CheckSquare,
   Compass,
+  Download,
   MapPin,
   Monitor,
   Moon,
+  Share,
   Sun,
   Wallet,
   WifiOff,
+  X,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import type { InstallPromptState } from '../hooks/useInstallPrompt';
 import { formatSgTimestamp } from '../lib/time';
 import type { TabId, ThemePreference } from '../types/trip';
 
@@ -21,6 +26,7 @@ interface LayoutProps {
   theme: ThemePreference;
   systemIsDark: boolean;
   onSetTheme: (theme: ThemePreference) => void;
+  installState: InstallPromptState;
   children: ReactNode;
 }
 
@@ -44,8 +50,11 @@ export function Layout({
   theme,
   systemIsDark,
   onSetTheme,
+  installState,
   children,
 }: LayoutProps) {
+  const [showInstallHelp, setShowInstallHelp] = useState(false);
+
   const nextThemeLabel =
     theme === 'system'
       ? `Theme: System (${systemIsDark ? 'dark' : 'light'})`
@@ -53,39 +62,53 @@ export function Layout({
         ? 'Theme: Light'
         : 'Theme: Dark';
 
+  const handleInstallAction = async () => {
+    if (installState.canPromptInstall) {
+      const outcome = await installState.promptInstall();
+      if (outcome === 'unavailable') {
+        setShowInstallHelp(true);
+      }
+      return;
+    }
+    setShowInstallHelp((open) => !open);
+  };
+
   return (
     <div className="min-h-dvh pb-24 md:pb-12">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
 
+      {/* Solid opaque sticky header so scrolled page content never bleeds through */}
       <header
-        className="sticky top-0 z-30 border-b backdrop-blur-md"
+        className="sticky top-0 z-30 border-b"
         style={{
-          backgroundColor: 'color-mix(in srgb, var(--bg) 90%, transparent)',
+          backgroundColor: 'var(--bg)',
           borderColor: 'var(--border)',
         }}
       >
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:py-3">
           <a
             href="#/today"
             onClick={(e) => {
               e.preventDefault();
               onSelectTab('today');
             }}
-            className="flex min-h-11 items-center gap-2.5 rounded-xl pr-2"
+            className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl pr-1"
           >
             <span
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-sm font-bold"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold"
               style={{ backgroundColor: 'var(--brand)', color: 'var(--brand-ink)' }}
               aria-hidden="true"
             >
               JB
             </span>
-            <div className="leading-tight">
-              <span className="block text-base font-bold tracking-tight">JB Trip Helper</span>
-              <span className="block text-xs" style={{ color: 'var(--muted)' }}>
-                SG ↔ JB · Offline-ready
+            <div className="min-w-0 leading-tight">
+              <span className="block truncate text-sm font-bold tracking-tight sm:text-base">
+                JB Trip Helper
+              </span>
+              <span className="block truncate text-[11px] sm:text-xs" style={{ color: 'var(--muted)' }}>
+                {installState.swReady ? 'SG ↔ JB · Offline-ready' : 'SG ↔ JB Day Trips'}
               </span>
             </div>
           </a>
@@ -118,50 +141,133 @@ export function Layout({
             })}
           </nav>
 
-          {/* 3-state theme control (Light / Dark / System) */}
-          <div
-            role="group"
-            aria-label={nextThemeLabel}
-            className="inline-flex items-center rounded-xl p-1"
-            style={{
-              backgroundColor: 'var(--surface-subtle)',
-              border: '1px solid var(--border)',
-            }}
-          >
-            {(
-              [
-                { value: 'light', label: 'Light theme', icon: Sun },
-                { value: 'dark', label: 'Dark theme', icon: Moon },
-                {
-                  value: 'system',
-                  label: `System theme (currently ${systemIsDark ? 'dark' : 'light'})`,
-                  icon: Monitor,
-                },
-              ] as const
-            ).map((opt) => {
-              const Icon = opt.icon;
-              const selected = theme === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => onSetTheme(opt.value)}
-                  aria-label={opt.label}
-                  aria-pressed={selected}
-                  title={opt.label}
-                  className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg px-2 transition-colors"
-                  style={
-                    selected
-                      ? { backgroundColor: 'var(--surface)', color: 'var(--brand)' }
-                      : { color: 'var(--muted)' }
-                  }
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </button>
-              );
-            })}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {!installState.isStandalone && (
+              <button
+                type="button"
+                onClick={() => void handleInstallAction()}
+                aria-expanded={showInstallHelp}
+                aria-label={
+                  installState.canPromptInstall
+                    ? 'Install JB Trip Helper app'
+                    : 'Install and offline app instructions'
+                }
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold"
+                style={{
+                  borderColor: 'var(--border)',
+                  backgroundColor: 'var(--surface)',
+                  color: 'var(--brand)',
+                }}
+              >
+                {installState.isIosSafari ? (
+                  <Share className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span className="hidden xs:inline sm:inline">
+                  {installState.canPromptInstall ? 'Install' : 'Install app'}
+                </span>
+              </button>
+            )}
+
+            {/* 3-state theme control (Light / Dark / System) */}
+            <div
+              role="group"
+              aria-label={nextThemeLabel}
+              className="inline-flex items-center rounded-xl p-0.5 sm:p-1"
+              style={{
+                backgroundColor: 'var(--surface-subtle)',
+                border: '1px solid var(--border)',
+              }}
+            >
+              {(
+                [
+                  { value: 'light', label: 'Light theme', icon: Sun },
+                  { value: 'dark', label: 'Dark theme', icon: Moon },
+                  {
+                    value: 'system',
+                    label: `System theme (currently ${systemIsDark ? 'dark' : 'light'})`,
+                    icon: Monitor,
+                  },
+                ] as const
+              ).map((opt) => {
+                const Icon = opt.icon;
+                const selected = theme === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => onSetTheme(opt.value)}
+                    aria-label={opt.label}
+                    aria-pressed={selected}
+                    title={opt.label}
+                    className="inline-flex min-h-10 min-w-9 items-center justify-center rounded-lg px-1.5 transition-colors sm:min-w-10 sm:px-2"
+                    style={
+                      selected
+                        ? { backgroundColor: 'var(--surface)', color: 'var(--brand)' }
+                        : { color: 'var(--muted)' }
+                    }
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
+
+        {/* Install / Offline guidance panel */}
+        {showInstallHelp && !installState.isStandalone && (
+          <div
+            role="region"
+            aria-label="Install app guidance"
+            className="border-t px-4 py-3 text-xs"
+            style={{
+              backgroundColor: 'var(--surface)',
+              borderColor: 'var(--border)',
+            }}
+          >
+            <div className="mx-auto flex max-w-5xl items-start justify-between gap-3">
+              <div className="space-y-1">
+                <p className="font-bold">
+                  {installState.isIosSafari
+                    ? 'Add JB Trip Helper to your iPhone Home Screen'
+                    : 'Install JB Trip Helper for offline JB trips'}
+                </p>
+                {installState.isIosSafari ? (
+                  <p style={{ color: 'var(--muted)' }}>
+                    In Safari, tap the <strong>Share</strong> button (square with up-arrow), then
+                    choose <strong>Add to Home Screen</strong>. Open the app once on Wi-Fi before
+                    crossing so your plan and data work without roaming.
+                  </p>
+                ) : (
+                  <p style={{ color: 'var(--muted)' }}>
+                    Use your browser menu and select <strong>Install app</strong> or{' '}
+                    <strong>Add to Home screen</strong>. Once opened online, the app shell, places,
+                    KTM times, checklist, and latest weather/FX snapshot are cached for offline use.
+                  </p>
+                )}
+                <p className="inline-flex items-center gap-1 font-semibold" style={{ color: 'var(--ok-ink)' }}>
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {installState.swReady
+                      ? 'Offline cache active on this device.'
+                      : 'Offline cache activates automatically on production HTTPS builds.'}
+                  </span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowInstallHelp(false)}
+                aria-label="Close install guidance"
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl"
+                style={{ color: 'var(--muted)' }}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Offline status strip */}
         {isOffline && (
@@ -178,7 +284,7 @@ export function Layout({
             <span className="inline-flex items-center gap-1.5">
               <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>
-                Offline — showing your saved plan and snapshot data last updated{' '}
+                Offline — showing plan and data last updated{' '}
                 {formatSgTimestamp(snapshotGeneratedAt)}.
               </span>
             </span>
@@ -186,7 +292,7 @@ export function Layout({
         )}
       </header>
 
-      <main id="main-content" className="mx-auto max-w-5xl px-4 py-5 md:py-7">
+      <main id="main-content" className="mx-auto max-w-5xl px-3.5 py-5 sm:px-4 md:py-7">
         {children}
       </main>
 

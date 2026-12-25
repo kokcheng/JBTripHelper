@@ -2,13 +2,16 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  CalendarPlus,
   Check,
   Copy,
   MapPin,
   Plus,
   RotateCcw,
   Share2,
+  TrainFront,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { JB_AREAS, SG_START_AREAS } from '../data/areas';
@@ -18,7 +21,7 @@ import { analyzeItinerary } from '../lib/itinerary';
 import { formatMyr, formatSgd } from '../lib/money';
 import { calculateOutboundPlan, calculateReturnPlan } from '../lib/planner';
 import { formatTripAsPlainText, shareOrCopyText } from '../lib/share';
-import { formatDuration } from '../lib/time';
+import { formatDuration, formatHHMM12h, getCurrentSgMinutes, getTodaySgDate } from '../lib/time';
 import type { BufferPreset, TabId, TripPlanState } from '../types/trip';
 import { StatusBadge } from './StatusBadge';
 
@@ -37,6 +40,11 @@ interface PlanViewProps {
   onNavigate: (tab: TabId) => void;
 }
 
+interface ShareToastState {
+  tone: 'ok' | 'warn';
+  message: string;
+}
+
 export function PlanView({
   trip,
   savedCopy,
@@ -52,7 +60,12 @@ export function PlanView({
   onNavigate,
 }: PlanViewProps) {
   const [quickPlaceId, setQuickPlaceId] = useState(CURATED_PLACES[0]?.id ?? '');
-  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const [shareToast, setShareToast] = useState<ShareToastState | null>(null);
+  const [manualCopyText, setManualCopyText] = useState<string | null>(null);
+
+  const now = useMemo(() => new Date(), []);
+  const todaySgDate = getTodaySgDate(now);
+  const currentSgMinutes = getCurrentSgMinutes(now);
 
   const outbound = useMemo(
     () =>
@@ -64,8 +77,11 @@ export function PlanView({
         targetArrivalJb: trip.targetArrivalJb,
         bufferPreset: trip.bufferPreset,
         customBufferMinutes: trip.customBufferMinutes,
+        tripDate: trip.tripDate,
+        todaySgDate,
+        currentSgMinutes,
       }),
-    [trip],
+    [trip, todaySgDate, currentSgMinutes],
   );
 
   const returnPlan = useMemo(
@@ -79,8 +95,11 @@ export function PlanView({
         useLastKtmReturn: trip.useLastKtmReturn,
         bufferPreset: trip.bufferPreset,
         customBufferMinutes: trip.customBufferMinutes,
+        tripDate: trip.tripDate,
+        todaySgDate,
+        currentSgMinutes,
       }),
-    [trip],
+    [trip, todaySgDate, currentSgMinutes],
   );
 
   const itinerary = useMemo(() => analyzeItinerary(trip.stops, CURATED_PLACES), [trip.stops]);
@@ -100,13 +119,39 @@ export function PlanView({
     });
     const status = await shareOrCopyText(trip.planName || 'JB Day Trip', text);
     if (status === 'shared') {
-      setShareFeedback('Shared trip plan.');
+      setManualCopyText(null);
+      setShareToast({ tone: 'ok', message: 'Plan shared' });
     } else if (status === 'copied') {
-      setShareFeedback('Copied plain-text itinerary to clipboard.');
+      setManualCopyText(null);
+      setShareToast({ tone: 'ok', message: 'Plan copied' });
     } else {
-      setShareFeedback('Could not share automatically — copy from your plan details.');
+      setManualCopyText(text);
+      setShareToast({
+        tone: 'warn',
+        message: 'Automatic copy unavailable — use the manual copy box below.',
+      });
     }
-    setTimeout(() => setShareFeedback(null), 3500);
+    setTimeout(() => setShareToast(null), 4000);
+  };
+
+  const applyOutboundNext = () => {
+    const next = outbound.nextFeasible;
+    if (!next) return;
+    if (next.kind === 'train' || next.kind === 'road') {
+      onUpdateTrip({ targetArrivalJb: next.targetArrivalJb });
+    } else {
+      onUpdateTrip({ tripDate: next.tomorrowDate });
+    }
+  };
+
+  const applyReturnNext = () => {
+    const next = returnPlan.nextFeasible;
+    if (!next) return;
+    if (next.kind === 'train') {
+      onUpdateTrip({ useLastKtmReturn: false, targetBackInSg: next.targetBackInSg });
+    } else {
+      onUpdateTrip({ tripDate: next.tomorrowDate });
+    }
   };
 
   return (
@@ -125,8 +170,8 @@ export function PlanView({
       <div className="grid gap-5 lg:grid-cols-2">
         {/* Outbound Planner */}
         <section className="app-card p-4 sm:p-5" aria-labelledby="outbound-heading">
-          <div className="flex items-start justify-between gap-2">
-            <div>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
               <h2 id="outbound-heading" className="text-base font-bold">
                 1. Outbound to JB
               </h2>
@@ -137,13 +182,66 @@ export function PlanView({
               </p>
             </div>
             <StatusBadge
-              tone={outbound.isEstimatedRange ? 'warn' : 'ok'}
-              label={outbound.isEstimatedRange ? 'Estimated range' : 'Timetable snapped'}
+              tone={
+                outbound.timeStatus === 'passed'
+                  ? 'danger'
+                  : outbound.timeStatus === 'tight' || outbound.isEstimatedRange
+                    ? 'warn'
+                    : 'ok'
+              }
+              label={
+                outbound.timeStatus === 'passed'
+                  ? 'Plan passed'
+                  : outbound.timeStatus === 'tight'
+                    ? 'Leave now'
+                    : outbound.isEstimatedRange
+                      ? 'Estimated range'
+                      : 'Timetable snapped'
+              }
             />
           </div>
 
+          {/* Past / tight banner with one-tap next feasible option */}
+          {outbound.timeStatus !== 'upcoming' && (
+            <div
+              role="status"
+              className="mt-3 space-y-2 rounded-xl p-3 text-xs"
+              style={{ backgroundColor: 'var(--warn-bg)', color: 'var(--warn-ink)' }}
+            >
+              <p className="font-bold">{outbound.statusHeadline}</p>
+              {outbound.statusDetail && <p>{outbound.statusDetail}</p>}
+              {outbound.nextFeasible && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <span className="font-medium">{outbound.nextFeasible.summary}</span>
+                  <button
+                    type="button"
+                    onClick={applyOutboundNext}
+                    className="app-btn-primary text-xs"
+                  >
+                    {outbound.nextFeasible.kind === 'tomorrow' ? (
+                      <>
+                        <CalendarPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>Plan for tomorrow</span>
+                      </>
+                    ) : outbound.nextFeasible.kind === 'train' ? (
+                      <>
+                        <TrainFront className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>
+                          Use {outbound.nextFeasible.train.trainNumber} (
+                          {formatHHMM12h(outbound.nextFeasible.train.departureTime)})
+                        </span>
+                      </>
+                    ) : (
+                      <span>Use next window</span>
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div>
+            <div className="min-w-0">
               <label htmlFor="target-arrival-jb" className="mb-1 block text-xs font-semibold">
                 Target arrival in JB
               </label>
@@ -156,9 +254,9 @@ export function PlanView({
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label htmlFor="sg-start-area" className="mb-1 block text-xs font-semibold">
-                Start area in Singapore (no address needed)
+                Start area in Singapore
               </label>
               <select
                 id="sg-start-area"
@@ -178,7 +276,7 @@ export function PlanView({
           </div>
 
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <div>
+            <div className="min-w-0">
               <label htmlFor="custom-sg-mins" className="mb-1 block text-xs font-semibold">
                 Or travel time to checkpoint (min)
               </label>
@@ -199,7 +297,7 @@ export function PlanView({
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <span className="mb-1 block text-xs font-semibold">
                 Clearance / gate buffer ({outbound.bufferMinutes} min)
               </span>
@@ -214,7 +312,7 @@ export function PlanView({
                       onClick={() =>
                         onUpdateTrip({ bufferPreset: preset, customBufferMinutes: null })
                       }
-                      className="min-h-11 rounded-xl border text-xs font-semibold capitalize"
+                      className="min-h-11 min-w-0 rounded-xl border px-1 text-xs font-semibold capitalize"
                       style={
                         active
                           ? {
@@ -262,7 +360,7 @@ export function PlanView({
           )}
 
           {/* Outbound Timeline */}
-          <ol className="mt-4 space-y-3">
+          <ol className="mt-4 space-y-3" style={{ opacity: outbound.timeStatus === 'passed' ? 0.7 : 1 }}>
             {outbound.steps.map((step) => (
               <li
                 key={step.id}
@@ -271,47 +369,94 @@ export function PlanView({
                   backgroundColor: step.highlight ? 'var(--brand-soft)' : 'var(--surface-subtle)',
                 }}
               >
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm font-semibold">{step.label}</p>
                   <p className="mt-0.5 text-xs" style={{ color: 'var(--muted)' }}>
                     {step.detail}
                   </p>
                 </div>
-                <span className="tabular-nums shrink-0 text-sm font-extrabold">
+                <span className="tabular-nums shrink-0 whitespace-nowrap text-sm font-extrabold">
                   {step.timeDisplay}
                 </span>
               </li>
             ))}
           </ol>
 
-          <p className="mt-3 text-[11px]" style={{ color: 'var(--muted)' }}>
+          <p className="mt-3 text-xs" style={{ color: 'var(--muted)' }}>
             {outbound.advisory}
           </p>
         </section>
 
         {/* Return Planner */}
         <section className="app-card p-4 sm:p-5" aria-labelledby="return-heading">
-          <div className="flex items-start justify-between gap-2">
-            <div>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
               <h2 id="return-heading" className="text-base font-bold">
                 2. Return to Singapore
               </h2>
               <p className="text-xs" style={{ color: 'var(--muted)' }}>
-                When to wrap up and head back to the checkpoint
+                {returnPlan.mode === 'train'
+                  ? 'Latest feasible KTM return train'
+                  : 'Estimated return window (not live)'}
               </p>
             </div>
-            <div className="text-right">
-              <span className="block text-[11px] font-semibold" style={{ color: 'var(--muted)' }}>
-                Head back by
+            <div className="shrink-0 text-right">
+              <span className="block text-xs font-semibold" style={{ color: 'var(--muted)' }}>
+                {returnPlan.timeStatus === 'passed' ? 'Return status' : 'Head back by'}
               </span>
-              <span className="tabular-nums text-lg font-extrabold" style={{ color: 'var(--brand)' }}>
-                {returnPlan.headBackByDisplay}
+              <span
+                className="tabular-nums whitespace-nowrap text-lg font-extrabold"
+                style={{
+                  color: returnPlan.timeStatus === 'passed' ? 'var(--danger-ink)' : 'var(--brand)',
+                }}
+              >
+                {returnPlan.timeStatus === 'passed'
+                  ? 'Passed'
+                  : returnPlan.timeStatus === 'tight'
+                    ? 'Now'
+                    : returnPlan.headBackByDisplay}
               </span>
             </div>
           </div>
 
+          {/* Return past / tight banner */}
+          {returnPlan.timeStatus !== 'upcoming' && (
+            <div
+              role="status"
+              className="mt-3 space-y-2 rounded-xl p-3 text-xs"
+              style={{
+                backgroundColor:
+                  returnPlan.timeStatus === 'passed' ? 'var(--danger-bg)' : 'var(--warn-bg)',
+                color:
+                  returnPlan.timeStatus === 'passed' ? 'var(--danger-ink)' : 'var(--warn-ink)',
+              }}
+            >
+              <p className="font-bold">{returnPlan.statusHeadline}</p>
+              {returnPlan.statusDetail && <p>{returnPlan.statusDetail}</p>}
+              {returnPlan.nextFeasible && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <span className="font-medium">{returnPlan.nextFeasible.summary}</span>
+                  <button
+                    type="button"
+                    onClick={applyReturnNext}
+                    className="app-btn-primary text-xs"
+                  >
+                    {returnPlan.nextFeasible.kind === 'train' ? (
+                      <span>
+                        Use {returnPlan.nextFeasible.train.trainNumber} (
+                        {formatHHMM12h(returnPlan.nextFeasible.train.departureTime)})
+                      </span>
+                    ) : (
+                      <span>Plan for tomorrow</span>
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div>
+            <div className="min-w-0">
               <label htmlFor="target-back-sg" className="mb-1 block text-xs font-semibold">
                 Desired back-in-SG time
               </label>
@@ -326,21 +471,21 @@ export function PlanView({
             </div>
 
             {trip.transportMode === 'train' && (
-              <div className="flex items-end">
+              <div className="flex min-w-0 items-end">
                 <label className="app-subtle-box flex min-h-11 w-full cursor-pointer items-center gap-2.5 px-3 py-2 text-xs font-semibold">
                   <input
                     type="checkbox"
                     checked={trip.useLastKtmReturn}
                     onChange={(e) => onUpdateTrip({ useLastKtmReturn: e.target.checked })}
-                    className="h-4 w-4"
+                    className="h-4 w-4 shrink-0"
                   />
-                  <span>Use last KTM train (10:45 pm ST95)</span>
+                  <span>Use last KTM train (10:45{'\u00A0'}pm ST95)</span>
                 </label>
               </div>
             )}
           </div>
 
-          {returnPlan.warning && (
+          {returnPlan.warning && returnPlan.timeStatus === 'upcoming' && (
             <div
               role="status"
               className="mt-3 flex items-start gap-2 rounded-xl p-3 text-xs font-semibold"
@@ -351,7 +496,10 @@ export function PlanView({
             </div>
           )}
 
-          <ol className="mt-4 space-y-3">
+          <ol
+            className="mt-4 space-y-3"
+            style={{ opacity: returnPlan.timeStatus === 'passed' ? 0.7 : 1 }}
+          >
             {returnPlan.steps.map((step) => (
               <li
                 key={step.id}
@@ -360,13 +508,13 @@ export function PlanView({
                   backgroundColor: step.highlight ? 'var(--brand-soft)' : 'var(--surface-subtle)',
                 }}
               >
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm font-semibold">{step.label}</p>
                   <p className="mt-0.5 text-xs" style={{ color: 'var(--muted)' }}>
                     {step.detail}
                   </p>
                 </div>
-                <span className="tabular-nums shrink-0 text-sm font-extrabold">
+                <span className="tabular-nums shrink-0 whitespace-nowrap text-sm font-extrabold">
                   {step.timeDisplay}
                 </span>
               </li>
@@ -374,6 +522,9 @@ export function PlanView({
           </ol>
 
           <p className="mt-3 text-xs" style={{ color: 'var(--muted)' }}>
+            {returnPlan.assumptions}
+          </p>
+          <p className="mt-1.5 text-xs" style={{ color: 'var(--muted)' }}>
             {returnPeakNote}
           </p>
         </section>
@@ -381,7 +532,7 @@ export function PlanView({
 
       {/* Day Itinerary Builder */}
       <section className="app-card p-4 sm:p-5" aria-labelledby="itinerary-heading">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
             <h2 id="itinerary-heading" className="text-base font-bold">
               3. Day Itinerary Builder
@@ -392,41 +543,57 @@ export function PlanView({
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={handleShare} className="app-btn-primary text-xs">
-              <Share2 className="h-4 w-4" aria-hidden="true" />
+              <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Share / Copy</span>
             </button>
             <button type="button" onClick={onDuplicatePlan} className="app-btn-secondary text-xs">
-              <Copy className="h-4 w-4" aria-hidden="true" />
+              <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Save copy</span>
             </button>
             {savedCopy && (
               <button type="button" onClick={onRestoreCopy} className="app-btn-secondary text-xs">
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Restore copy</span>
               </button>
             )}
             <button type="button" onClick={onClearPlan} className="app-btn-secondary text-xs">
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Clear</span>
             </button>
           </div>
         </div>
 
-        {shareFeedback && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="mt-3 inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold"
-            style={{ backgroundColor: 'var(--ok-bg)', color: 'var(--ok-ink)' }}
-          >
-            <Check className="h-4 w-4" aria-hidden="true" />
-            <span>{shareFeedback}</span>
+        {/* Manual copy fallback box if Web Share & Clipboard API are unavailable */}
+        {manualCopyText && (
+          <div className="app-subtle-box mt-3 space-y-2 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="manual-copy-plan" className="text-xs font-bold">
+                Copy your plan text manually
+              </label>
+              <button
+                type="button"
+                onClick={() => setManualCopyText(null)}
+                aria-label="Close manual copy box"
+                className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg"
+                style={{ color: 'var(--muted)' }}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <textarea
+              id="manual-copy-plan"
+              readOnly
+              rows={5}
+              value={manualCopyText}
+              onFocus={(e) => e.currentTarget.select()}
+              className="app-input text-xs"
+            />
           </div>
         )}
 
         {/* Plan title + Summary stats */}
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <div>
+          <div className="min-w-0">
             <label htmlFor="plan-name" className="mb-1 block text-xs font-semibold">
               Trip title
             </label>
@@ -449,7 +616,7 @@ export function PlanView({
                 ? '0 min'
                 : `${formatDuration(itinerary.totalDayMinMinutes)} – ${formatDuration(itinerary.totalDayMaxMinutes)}`}
             </p>
-            <p className="text-[11px]" style={{ color: 'var(--muted)' }}>
+            <p className="text-xs" style={{ color: 'var(--muted)' }}>
               Stops: {formatDuration(itinerary.totalStopMinutes)} · Rides est.{' '}
               {itinerary.estimatedTravelMinMinutes}–{itinerary.estimatedTravelMaxMinutes} min
             </p>
@@ -466,7 +633,7 @@ export function PlanView({
                   {formatMyr(itinerary.spendEstimateMyr.max)}
                 </p>
                 {effectiveRate && (
-                  <p className="tabular-nums text-[11px]" style={{ color: 'var(--muted)' }}>
+                  <p className="tabular-nums text-xs" style={{ color: 'var(--muted)' }}>
                     ≈ {formatSgd(itinerary.spendEstimateMyr.min / effectiveRate)} –{' '}
                     {formatSgd(itinerary.spendEstimateMyr.max / effectiveRate)}
                   </p>
@@ -496,7 +663,7 @@ export function PlanView({
           </div>
         )}
 
-        {/* Stops list */}
+        {/* Stops list — stacked cleanly on mobile so cards never squish */}
         {trip.stops.length === 0 ? (
           <div className="app-subtle-box mt-4 p-6 text-center">
             <p className="text-sm font-semibold">No stops in your itinerary yet</p>
@@ -521,16 +688,16 @@ export function PlanView({
 
               return (
                 <li key={stop.id} className="space-y-2">
-                  <div className="app-subtle-box flex flex-wrap items-center justify-between gap-3 p-3.5">
+                  <div className="app-subtle-box flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold"
+                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold"
                           style={{ backgroundColor: 'var(--brand)', color: 'var(--brand-ink)' }}
                         >
                           {idx + 1}
                         </span>
-                        <p className="text-sm font-bold">{place.name}</p>
+                        <p className="text-sm font-bold leading-snug">{place.name}</p>
                         <span
                           className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
                           style={{ backgroundColor: 'var(--surface)', color: 'var(--muted)' }}
@@ -538,12 +705,12 @@ export function PlanView({
                           {JB_AREAS[place.area].shortName}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs" style={{ color: 'var(--muted)' }}>
+                      <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
                         {place.whyGo}
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 border-t pt-2.5 sm:shrink-0 sm:border-t-0 sm:pt-0" style={{ borderColor: 'var(--border)' }}>
                       <div
                         className="inline-flex items-center rounded-xl border px-1"
                         style={{
@@ -559,7 +726,7 @@ export function PlanView({
                         >
                           −
                         </button>
-                        <span className="tabular-nums px-1.5 text-xs font-semibold">
+                        <span className="tabular-nums whitespace-nowrap px-1.5 text-xs font-semibold">
                           {formatDuration(stop.durationMinutes)}
                         </span>
                         <button
@@ -603,7 +770,10 @@ export function PlanView({
                   </div>
 
                   {leg && (
-                    <div className="flex items-center gap-2 pl-4 text-xs" style={{ color: leg.isLongHop ? 'var(--warn-ink)' : 'var(--muted)' }}>
+                    <div
+                      className="flex items-center gap-2 pl-3 text-xs"
+                      style={{ color: leg.isLongHop ? 'var(--warn-ink)' : 'var(--muted)' }}
+                    >
                       <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>{leg.label}</span>
                     </div>
@@ -615,7 +785,10 @@ export function PlanView({
         )}
 
         {/* Quick add place control */}
-        <div className="mt-4 flex flex-col gap-2 border-t pt-4 sm:flex-row" style={{ borderColor: 'var(--border)' }}>
+        <div
+          className="mt-4 flex flex-col gap-2 border-t pt-4 sm:flex-row"
+          style={{ borderColor: 'var(--border)' }}
+        >
           <label htmlFor="quick-add-place" className="sr-only">
             Select a JB place to add to your itinerary
           </label>
@@ -623,7 +796,7 @@ export function PlanView({
             id="quick-add-place"
             value={quickPlaceId}
             onChange={(e) => setQuickPlaceId(e.target.value)}
-            className="app-input flex-1"
+            className="app-input min-w-0 flex-1"
           >
             {CURATED_PLACES.map((p) => (
               <option key={p.id} value={p.id}>
@@ -641,6 +814,45 @@ export function PlanView({
           </button>
         </div>
       </section>
+
+      {/* Accessible fixed toast above mobile bottom nav */}
+      {shareToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed inset-x-4 bottom-20 z-50 mx-auto flex max-w-sm items-center justify-between gap-2 rounded-xl px-4 py-3 text-xs font-semibold shadow-lg md:bottom-6"
+          style={
+            shareToast.tone === 'ok'
+              ? {
+                  backgroundColor: 'var(--ok-bg)',
+                  color: 'var(--ok-ink)',
+                  border: '1px solid var(--ok-ink)',
+                }
+              : {
+                  backgroundColor: 'var(--warn-bg)',
+                  color: 'var(--warn-ink)',
+                  border: '1px solid var(--warn-ink)',
+                }
+          }
+        >
+          <span className="inline-flex items-center gap-2">
+            {shareToast.tone === 'ok' ? (
+              <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            )}
+            <span>{shareToast.message}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setShareToast(null)}
+            aria-label="Dismiss notification"
+            className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

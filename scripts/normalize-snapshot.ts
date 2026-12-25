@@ -101,10 +101,11 @@ export function normalizeOpenMeteoResponse(
   const hourlyPrecip = raw.hourly?.precipitation ?? [];
   const hourlyCodes = raw.hourly?.weather_code ?? [];
 
+  const hourlyAll: HourlyForecastPoint[] = [];
   const hourlyToday: HourlyForecastPoint[] = [];
   for (let i = 0; i < hourlyTimes.length; i += 1) {
     const time = hourlyTimes[i];
-    if (!time || !time.startsWith(targetDate)) continue;
+    if (!time) continue;
     const temperatureC = hourlyTemps[i];
     const precipitationProbability = hourlyProb[i];
     const precipitationMm = hourlyPrecip[i];
@@ -112,7 +113,7 @@ export function normalizeOpenMeteoResponse(
 
     if (!isFiniteNumber(temperatureC)) continue;
 
-    hourlyToday.push({
+    const point: HourlyForecastPoint = {
       time,
       temperatureC: Math.round(temperatureC * 10) / 10,
       precipitationProbability: isFiniteNumber(precipitationProbability)
@@ -123,7 +124,12 @@ export function normalizeOpenMeteoResponse(
         : 0,
       weatherCode,
       conditionLabel: weatherCodeToLabel(weatherCode),
-    });
+    };
+
+    hourlyAll.push(point);
+    if (time.startsWith(targetDate)) {
+      hourlyToday.push(point);
+    }
   }
 
   const dailyIdx = Math.max(
@@ -191,6 +197,7 @@ export function normalizeOpenMeteoResponse(
         conditionLabel: weatherCodeToLabel(dailyCode),
       },
       hourlyToday,
+      hourly: hourlyAll,
     },
   };
 }
