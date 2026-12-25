@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+
+# Generated runtime snapshots (keep public/data/snapshot.sample.json tracked)
+public/data/snapshot.json
+public/data/*.generated.json
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Test / Playwright outputs
+coverage/
+playwright-report/
+test-results/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

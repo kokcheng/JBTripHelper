@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-25T09:03:42.899Z",
+  "mode": "fixture",
+  "weather": {
+    "status": "ok",
+    "source": "Open-Meteo Forecast API (Johor Bahru)",
+    "sourceUrl": "https://open-meteo.com/",
+    "attribution": "Weather data by Open-Meteo.com (CC BY 4.0)",
+    "sourceUpdatedAt": "2026-12-25T09:00",
+    "fetchedAt": "2026-12-25T09:03:42.899Z",
+    "errorSummary": null,
+    "data": {
+      "locationName": "Johor Bahru, Malaysia",
+      "latitude": 1.4628,
+      "longitude": 103.7634,
+      "timezone": "Asia/Singapore",
+      "current": {
+        "time": "2026-12-25T09:00",
+        "temperatureC": 29.4,
+        "apparentTemperatureC": 33.8,
+        "precipitationMm": 0,
+        "weatherCode": 2,
+        "conditionLabel": "Partly cloudy"
+      },
+      "daily": {
+        "date": "2026-12-25",
+        "tempMaxC": 32.1,
+        "tempMinC": 25.4,
+        "precipitationProbabilityMax": 80,
+        "precipitationSumMm": 12.1,
+        "sunrise": "2026-12-25T07:03",
+        "sunset": "2026-12-25T19:07",
+        "weatherCode": 80,
+        "conditionLabel": "Slight rain showers"
+      },
+      "hourlyToday": [
+        {
+          "time": "2026-12-25T07:00",
+          "temperatureC": 26.1,
+          "precipitationProbability": 15,
+          "precipitationMm": 0,
+          "weatherCode": 2,
+          "conditionLabel": "Partly cloudy"
+        },
+        {
+          "time": "2026-12-25T08:00",
+          "temperatureC": 27.6,
+          "precipitationProbability": 20,
+          "precipitationMm": 0,
+          "weatherCode": 2,
+          "conditionLabel": "Partly cloudy"
+        },
+        {
+          "time": "2026-12-25T09:00",
+          "temperatureC": 29.4,
+          "precipitationProbability": 20,
+          "precipitationMm": 0,
+          "weatherCode": 2,
+          "conditionLabel": "Partly cloudy"
+        },
+        {
+          "time": "2026-12-25T10:00",
+          "temperatureC": 30.5,
+          "precipitationProbability": 25,
+          "precipitationMm": 0,
+          "weatherCode": 2,
+          "conditionLabel": "Partly cloudy"
+        },
+        {
+          "time": "2026-12-25T11:00",
+          "temperatureC": 31.2,
+          "precipitationProbability": 35,
+          "precipitationMm": 0.2,
+          "weatherCode": 3,
+          "conditionLabel": "Overcast"
+        },
+        {
+          "time": "2026-12-25T12:00",
+          "temperatureC": 31.8,
+          "precipitationProbability": 45,
+          "precipitationMm": 0.4,
+          "weatherCode": 80,
+          "conditionLabel": "Slight rain showers"
+        },
+        {
+          "time": "2026-12-25T13:00",
+          "temperatureC": 32.1,
+          "precipitationProbability": 60,
+          "precipitationMm": 1.2,
+          "weatherCode": 80,
+          "conditionLabel": "Slight rain showers"
+        },
+        {
+          "time": "2026-12-25T14:00",
+          "temperatureC": 30.4,
+          "precipitationProbability": 75,
+          "precipitationMm": 3.8,
+          "weatherCode": 81,
+          "conditionLabel": "Moderate rain showers"
+        },
+        {
+          "time": "2026-12-25T15:00",
+          "temperatureC": 28.8,
+          "precipitationProbability": 80,
+          "precipitationMm": 4.5,
+          "weatherCode": 95,
+          "conditionLabel": "Thunderstorm"
+        },
+        {
+          "time": "2026-12-25T16:00",
+          "temperatureC": 28.1,
+          "precipitationProbability": 65,
+          "precipitationMm": 1.6,
+          "weatherCode": 80,
+          "conditionLabel": "Slight rain showers"
+        },
+        {
+          "time": "2026-12-25T17:00",
+          "temperatureC": 27.9,
+          "precipitationProbability": 45,
+          "precipitationMm": 0.4,
+          "weatherCode": 3,
+          "conditionLabel": "Overcast"
+        },
+        {
+          "time": "2026-12-25T18:00",
+          "temperatureC": 27.4,
+          "precipitationProbability": 30,
+          "precipitationMm": 0,
+          "weatherCode": 2,
+          "conditionLabel": "Partly cloudy"
+        },
+        {
+          "time": "2026-12-25T19:00",
+          "temperatureC": 27,
+          "precipitationProbability": 25,
+          "precipitationMm": 0,
+          "weatherCode": 2,
+          "conditionLabel": "Partly cloudy"
+        },
+        {
+          "time": "2026-12-25T20:00",
+          "temperatureC": 26.8,
+          "precipitationProbability": 20,
+          "precipitationMm": 0,
+          "weatherCode": 1,
+          "conditionLabel": "Mainly clear"
+        },
+        {
+          "time": "2026-12-25T21:00",
+          "temperatureC": 26.5,
+          "precipitationProbability": 15,
+          "precipitationMm": 0,
+          "weatherCode": 1,
+          "conditionLabel": "Mainly clear"
+        },
+        {
+          "time": "2026-12-25T22:00",
+          "temperatureC": 26.2,
+          "precipitationProbability": 15,
+          "precipitationMm": 0,
+          "weatherCode": 1,
+          "conditionLabel": "Mainly clear"
+        }
+      ]
+    }
+  },
+  "fx": {
+    "status": "ok",
+    "source": "Frankfurter (ECB reference rates)",
+    "sourceUrl": "https://frankfurter.dev/",
+    "attribution": "Reference exchange rate via Frankfurter (European Central Bank daily reference rates)",
+    "sourceUpdatedAt": "2026-12-24",
+    "fetchedAt": "2026-12-25T09:03:42.899Z",
+    "errorSummary": null,
+    "data": {
+      "base": "SGD",
+      "quote": "MYR",
+      "rate": 3.3145,
+      "rateDate": "2026-12-24",
+      "note": "ECB reference rate via Frankfurter. Money-changer and card rates differ."
+    }
+  }
+}

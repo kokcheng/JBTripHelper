@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en-SG">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var storedScheme = localStorage.getItem('jb-trip-helper:theme');
+        if (storedScheme === 'light' || storedScheme === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').setAttribute('content', storedScheme);
+        }
+      } catch (e) {
+        // Ignore storage restrictions; CSS defaults to system preference.
+      }
+    </script>
+    <title>JB Trip Helper — Offline SG → JB Day-Trip Planner</title>
+    <meta
+      name="description"
+      content="Mobile-first, offline-first day-trip helper for Singapore residents visiting Johor Bahru: leave-by planner, KTM Shuttle Tebrau timetable, MDAC & VEP checklist, places by area, and MYR/SGD money tools."
+    />
+    <meta name="theme-color" content="#0f766e" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b1f1e" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="JB Helper" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%icons/icon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%icons/apple-touch-icon.png" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="JB Trip Helper">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f766e" />
+      <stop offset="100%" stop-color="#115e59" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <circle cx="256" cy="256" r="176" fill="none" stroke="#99f6e4" stroke-opacity="0.28" stroke-width="10" />
+  <!-- Stylized causeway bridge & compass mark -->
+  <path d="M96 318 C164 274, 348 274, 416 318" fill="none" stroke="#f0fdfa" stroke-width="18" stroke-linecap="round" />
+  <path d="M128 352 H384" fill="none" stroke="#5eead4" stroke-width="12" stroke-linecap="round" />
+  <!-- Stylized train/crossing emblem above bridge -->
+  <rect x="196" y="138" width="120" height="118" rx="28" fill="#f0fdfa" />
+  <rect x="218" y="162" width="76" height="44" rx="10" fill="#0f766e" />
+  <circle cx="226" cy="230" r="10" fill="#0f766e" />
+  <circle cx="286" cy="230" r="10" fill="#0f766e" />
+  <!-- Amber sun accent -->
+  <circle cx="358" cy="150" r="24" fill="#fbbf24" />
+</svg>
